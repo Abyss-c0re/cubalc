@@ -34,6 +34,9 @@ typedef struct cubalc_smx_ctx {
   uint32_t last_tx_seq;
   float    min_compat;    /* default 0.35 */
   uint8_t  hold_flash;    /* sticky 1 */
+  uint8_t  key_demo;      /* 1 = lab fallback, not a peer secret */
+  uint8_t  lattice_ok;    /* 1 after ML-KEM session install */
+  uint8_t  hybrid;        /* 1 if session mixed a real PSK */
   char     last_err[96];
 } cubalc_smx_ctx;
 
@@ -43,6 +46,11 @@ int  cubalc_smx_load_key_hex(cubalc_smx_ctx *ctx, const char *hex64);
 int  cubalc_smx_load_key_file(cubalc_smx_ctx *ctx, const char *path);
 /* derive key material from peer_token string (SHA256 of "cubalc-smx1|"+token) — still fail-closed if empty */
 int  cubalc_smx_load_key_token(cubalc_smx_ctx *ctx, const char *peer_token);
+
+/* Install a 32-byte ML-KEM shared secret as the SMX2 MAC key.
+ * A real PSK (key_ok and not key_demo) is mixed: HMAC(psk, "SMXL" || ss).
+ * The lab demo key is replaced, not mixed. Resets anti-replay counters. */
+int  cubalc_smx_install_kem_ss(cubalc_smx_ctx *ctx, const uint8_t ss[32]);
 
 /* seal atom matrix into secure frame */
 int  cubalc_smx_seal(cubalc_smx_ctx *ctx, const cubalc_atom *atom,

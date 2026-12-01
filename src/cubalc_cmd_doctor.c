@@ -161,9 +161,8 @@ int cubalc_cmd_doctor(int argc, char **argv) {
     else if (kf && kf[0] && access(kf, R_OK) == 0) smx_key = 1;
     protect_plate = (access(protect_path, R_OK) == 0);
     key_preview[0] = 0;
-    if (hx && strlen(hx) >= 8) {
-      snprintf(key_preview, sizeof key_preview, "%.8s…", hx);
-    }
+    if (smx_key)
+      snprintf(key_preview, sizeof key_preview, "(set)");
     libdir_ok = (access(libdir, R_OK) == 0);
     lib_agent_boot = (access("programs/lib/agent_boot.cubalc", R_OK) == 0);
     lib_plate_session = (access("programs/lib/plate_session.cubalc", R_OK) == 0);
@@ -244,6 +243,7 @@ int cubalc_cmd_doctor(int argc, char **argv) {
              "\"share\":\"%s\",\"http_required\":false,"
              "\"modular_lang\":%s,\"smx_key_configured\":%s,"
              "\"smx_key_preview\":\"%s\","
+             "\"lattice\":\"ML-KEM-512\",\"lattice_proto\":3,"
              "\"state_dir\":\"%s\",\"core_protect_plate\":%s,"
              "\"core_protect_path\":\"%s\","
              "\"bin_ok\":%s,"
@@ -277,6 +277,7 @@ int cubalc_cmd_doctor(int argc, char **argv) {
              "\"hints\":["
              "\"HOLD_FLASH device/mesh-join only · default 1 · not language PLUG\","
              "\"export CUBALC_SMX_KEY=$(openssl rand -hex 32) for P2P\","
+             "\"CUBALC_SMX_LATTICE=1 agrees ML-KEM-512 before SMX2 frames\","
              "\"cubalc protect · cubalc smx-bus prove-tcp\","
              "\"cubalc selftest — live usability proofs\","
              "\"cubalc onboard · INCLUDE onboard_boot · cubalc init --onboard\","

@@ -1319,6 +1319,7 @@ int cubalc_law_manifest_json(const cubalc_chain *ch, FILE *out) {
                "\"language\":\"%s\",\"version\":\"%s\",\"paradigm\":\"%s\","
                "\"creed\":\"%s\",\"share\":\"%s\",\"hold_flash\":%d,"
                "\"talk\":\"binary_CBLC\",\"store\":\"cubechain\","
+               "\"lattice\":\"ML-KEM-512\",\"smx_mac\":\"HMAC-SHA256\","
                "\"no_brain_wires\":true,\"devices_free\":true,"
                "\"one_commander\":true,\"matrix_is_key\":true,"
                "\"cube_is_sot\":true,\"core_protect\":true,"

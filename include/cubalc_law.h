@@ -18,6 +18,8 @@
 #define CUBALC_MAGIC_BIN    0x43424C43u  /* CBLC */
 #define CUBALC_PROTO_V1     1
 #define CUBALC_PROTO_SMX2   2
+/* ML-KEM-512 handshake before an SMX2 frame. Not a matrix frame. */
+#define CUBALC_PROTO_SMX_LATTICE 3
 #define CUBALC_SMX_MAC_LEN  32
 #define CUBALC_SMX_NONCE_LEN 8
 #define CUBALC_SMX_KEY_LEN  32
@@ -33,7 +35,7 @@
 #define CUBALC_LANG_NAME    "CubalC"
 #define CUBALC_LANG_AKA     "C3"
 #define CUBALC_LANG_PARADIGM "COP/flow"
-#define CUBALC_LANG_VERSION "1.16.27-schedule"
+#define CUBALC_LANG_VERSION "1.16.28-lattice"
 /* Core talk is SMX2/CBLC binary. HTTP is optional host edge only — never required. */
 #define CUBALC_HTTP_REQUIRED 0
 #define CUBALC_MAX_SRC      (1024 * 1024)

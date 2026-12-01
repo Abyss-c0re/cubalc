@@ -21,6 +21,7 @@ int cubalc_cmd_vars(int argc, char **argv) {
     } catalog[] = {
       {"CUBALC_SMX_KEY", "", 1, "64-hex SMX2 shared secret (openssl rand -hex 32)"},
       {"CUBALC_SMX_KEY_FILE", "", 0, "path to file holding SMX key"},
+      {"CUBALC_SMX_LATTICE", "", 0, "1 → ML-KEM-512 handshake before SMX2 frames"},
       {"CUBALC_SMX_TOKEN", "", 1, "alt peer token if SMX_KEY unset"},
       {"CUBALC_P2P_BIND", "127.0.0.1:7733", 0, "SMX SERVE bind host:port"},
       {"CUBALC_P2P_PEER", "", 0, "SMX DIAL peer host:port"},
@@ -108,10 +109,7 @@ int cubalc_cmd_vars(int argc, char **argv) {
         show[0] = 0;
         if (is_set) {
           if (catalog[i].secret) {
-            if (strlen(ev) >= 8)
-              snprintf(show, sizeof show, "%.8s…", ev);
-            else
-              snprintf(show, sizeof show, "(set)");
+            snprintf(show, sizeof show, "(set)");
           } else {
             snprintf(show, sizeof show, "%s", ev);
           }
@@ -146,10 +144,7 @@ int cubalc_cmd_vars(int argc, char **argv) {
         preview[0] = 0;
         if (is_set) {
           if (catalog[i].secret) {
-            if (strlen(ev) >= 8)
-              snprintf(preview, sizeof preview, "%.8s…", ev);
-            else
-              snprintf(preview, sizeof preview, "(set)");
+            snprintf(preview, sizeof preview, "(set)");
           } else {
             /* escape minimal: drop quotes/backslashes in preview */
             size_t p = 0;

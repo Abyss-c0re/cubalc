@@ -3,6 +3,7 @@
 #include "cubalc_cmd_smx_bus.h"
 #include "cubalc.h"
 #include "cubalc_smx.h"
+#include "cubalc_lattice.h"
 #include "cubalc_algocube.h"
 #include <stdio.h>
 #include <string.h>
@@ -42,6 +43,14 @@ int cubalc_cmd_smx_bus(int argc, char **argv) {
      * listen|connect <unix-path>
      * serve [host:]port | dial host:port   ← cross-device TCP */
     const char *mode = argc > 2 ? argv[2] : "prove";
+    int lattice = cubalc_smx_lattice_enabled();
+    if (strcmp(mode, "prove-lattice") == 0) {
+      lattice = 1;
+      mode = "prove";
+    } else if (strcmp(mode, "prove-tcp-lattice") == 0) {
+      lattice = 1;
+      mode = "prove-tcp";
+    }
     const char *arg3 = argc > 3 ? argv[3] : NULL;
     cubalc_smx_ctx ctx_a, ctx_b;
     cubalc_chain ch;
@@ -69,6 +78,8 @@ int cubalc_cmd_smx_bus(int argc, char **argv) {
     } else {
       cubalc_smx_load_key_hex(&ctx_a, demo);
       cubalc_smx_load_key_hex(&ctx_b, demo);
+      ctx_a.key_demo = 1;
+      ctx_b.key_demo = 1;
     }
 
     cubalc_coord_to_matrix(
@@ -104,6 +115,8 @@ int cubalc_cmd_smx_bus(int argc, char **argv) {
       if (pid == 0) {
         /* child = peer1: recv A→B, apply, seal B→A, send */
         close(sv[0]);
+        if (lattice && cubalc_smx_lattice_handshake_serve(sv[1], &ctx_b) != 0)
+          _exit(11);
         n = 0;
         if (cubalc_smx_recv_frame(sv[1], frame, sizeof frame, &n) != 0) _exit(3);
         if (cubalc_smx_open(&ctx_b, frame, n, &recv, from, to,
@@ -122,6 +135,14 @@ int cubalc_cmd_smx_bus(int argc, char **argv) {
       }
       /* parent = peer0 */
       close(sv[1]);
+      if (lattice && cubalc_smx_lattice_handshake_dial(sv[0], &ctx_a) != 0) {
+        int st = 0;
+        printf("{\"ok\":false,\"error\":\"lattice\",\"msg\":\"%s\"}\n",
+               ctx_a.last_err[0] ? ctx_a.last_err : "handshake");
+        close(sv[0]);
+        waitpid(pid, &st, 0);
+        return 2;
+      }
       n = 0;
       if (cubalc_smx_seal(&ctx_a, &ch.cubes[ia].atom, "peer0", "peer1",
                           frame, sizeof frame, &n) != 0) {
@@ -171,10 +192,11 @@ int cubalc_cmd_smx_bus(int argc, char **argv) {
       u1 = cubalc_matrix_compat(&ch.cubes[ia].atom.matrix, &ch.cubes[ib].atom.matrix);
       printf("{\"ok\":true,\"cmd\":\"smx-bus\",\"mode\":\"prove\",\"http\":false,"
              "\"transport\":\"AF_UNIX_socketpair\",\"proto\":2,\"talk\":\"binary\","
-             "\"hold_flash\":1,\"frame_bytes\":%zu,"
+             "\"lattice\":%s,\"hold_flash\":1,\"frame_bytes\":%zu,"
              "\"peer1_set_before\":%d,\"peer1_set_after\":%d,"
              "\"unity_before\":%.3f,\"unity_after\":%.3f,"
              "\"law\":\"manifest_smx\"}\n",
+             lattice ? "true" : "false",
              n, set_b0, set_b1, u0, u1);
       return (u1 >= u0 && set_b1 >= set_b0) ? 0 : 6;
     }
@@ -191,6 +213,12 @@ int cubalc_cmd_smx_bus(int argc, char **argv) {
       if (cfd < 0) {
         puts("{\"ok\":false,\"error\":\"accept\"}");
         close(lfd);
+        return 2;
+      }
+      if (lattice && cubalc_smx_lattice_handshake_serve(cfd, &ctx_b) != 0) {
+        printf("{\"ok\":false,\"error\":\"lattice\",\"msg\":\"%s\"}\n",
+               ctx_b.last_err[0] ? ctx_b.last_err : "handshake");
+        close(cfd); close(lfd);
         return 2;
       }
       n = 0;
@@ -228,6 +256,12 @@ int cubalc_cmd_smx_bus(int argc, char **argv) {
       int fd = cubalc_smx_unix_connect(sock);
       if (fd < 0) {
         puts("{\"ok\":false,\"error\":\"connect\"}");
+        return 2;
+      }
+      if (lattice && cubalc_smx_lattice_handshake_dial(fd, &ctx_a) != 0) {
+        printf("{\"ok\":false,\"error\":\"lattice\",\"msg\":\"%s\"}\n",
+               ctx_a.last_err[0] ? ctx_a.last_err : "handshake");
+        close(fd);
         return 2;
       }
       n = 0;
@@ -279,6 +313,12 @@ int cubalc_cmd_smx_bus(int argc, char **argv) {
         close(lfd);
         return 2;
       }
+      if (lattice && cubalc_smx_lattice_handshake_serve(cfd, &ctx_b) != 0) {
+        printf("{\"ok\":false,\"error\":\"lattice\",\"msg\":\"%s\"}\n",
+               ctx_b.last_err[0] ? ctx_b.last_err : "handshake");
+        close(cfd); close(lfd);
+        return 2;
+      }
       n = 0;
       if (cubalc_smx_recv_frame(cfd, frame, sizeof frame, &n) != 0) {
         puts("{\"ok\":false,\"error\":\"recv\"}");
@@ -327,6 +367,12 @@ int cubalc_cmd_smx_bus(int argc, char **argv) {
       fd = cubalc_smx_tcp_connect(host, port);
       if (fd < 0) {
         puts("{\"ok\":false,\"error\":\"tcp_connect\"}");
+        return 2;
+      }
+      if (lattice && cubalc_smx_lattice_handshake_dial(fd, &ctx_a) != 0) {
+        printf("{\"ok\":false,\"error\":\"lattice\",\"msg\":\"%s\"}\n",
+               ctx_a.last_err[0] ? ctx_a.last_err : "handshake");
+        close(fd);
         return 2;
       }
       n = 0;
@@ -388,6 +434,8 @@ int cubalc_cmd_smx_bus(int argc, char **argv) {
         int cfd = accept(lfd, NULL, NULL);
         close(lfd);
         if (cfd < 0) _exit(3);
+        if (lattice && cubalc_smx_lattice_handshake_serve(cfd, &ctx_b) != 0)
+          _exit(11);
         n = 0;
         if (cubalc_smx_recv_frame(cfd, frame, sizeof frame, &n) != 0) _exit(4);
         if (cubalc_smx_open(&ctx_b, frame, n, &recv, from, to,
@@ -421,6 +469,13 @@ int cubalc_cmd_smx_bus(int argc, char **argv) {
           puts("{\"ok\":false,\"error\":\"tcp_connect\"}");
           return 3;
         }
+        if (lattice && cubalc_smx_lattice_handshake_dial(fd, &ctx_a) != 0) {
+          close(fd);
+          waitpid(pid, &st, 0);
+          printf("{\"ok\":false,\"error\":\"lattice\",\"msg\":\"%s\"}\n",
+                 ctx_a.last_err[0] ? ctx_a.last_err : "handshake");
+          return 2;
+        }
         n = 0;
         if (cubalc_smx_seal(&ctx_a, &ch.cubes[ia].atom, "peer0", "peer1",
                             frame, sizeof frame, &n) != 0 ||
@@ -450,20 +505,21 @@ int cubalc_cmd_smx_bus(int argc, char **argv) {
       set_b1 = cubalc_matrix_popcount(&ch.cubes[ib].atom.matrix);
       u1 = cubalc_matrix_compat(&ch.cubes[ia].atom.matrix, &ch.cubes[ib].atom.matrix);
       printf("{\"ok\":true,\"cmd\":\"smx-bus\",\"mode\":\"prove-tcp\",\"http\":false,"
-             "\"transport\":\"TCP\",\"port\":%d,\"proto\":2,"
+             "\"transport\":\"TCP\",\"port\":%d,\"proto\":2,\"lattice\":%s,"
              "\"peer1_set_before\":%d,\"peer1_set_after\":%d,"
              "\"unity_before\":%.3f,\"unity_after\":%.3f,"
              "\"cross_device\":true,\"law\":\"manifest_smx\"}\n",
-             port, set_b0, set_b1, u0, u1);
+             port, lattice ? "true" : "false", set_b0, set_b1, u0, u1);
       return (u1 >= u0 && set_b1 >= set_b0) ? 0 : 6;
     }
 
     fprintf(stderr,
-      "usage: cubalc smx-bus prove|prove-tcp [port]\n"
+      "usage: cubalc smx-bus prove|prove-lattice|prove-tcp|prove-tcp-lattice [port]\n"
       "       cubalc smx-bus listen|connect [unix-path]\n"
       "       cubalc smx-bus serve [host:]port     # device B on network\n"
       "       cubalc smx-bus dial host:port        # device A on network\n"
-      "wire: u32le + SMX2 HMAC frame · no HTTP · shared CUBALC_SMX_KEY\n");
+      "wire: u32le + optional ML-KEM-512 (CUBALC_SMX_LATTICE=1) + SMX2 HMAC\n"
+      "      no HTTP · shared CUBALC_SMX_KEY optional once the lattice session lands\n");
     return 2;
   
 }

@@ -1,3 +1,15 @@
+## 1.16.28-lattice
+
+### State Matrix exchange
+- ML-KEM-512 (FIPS 203) agrees a session key. SMX2 frames stay HMAC-SHA256 over the matrix bits.
+- `SMX LATTICE` / `SMX KEM` / `SMX MLKEM` run keygen, encaps, and decaps in-process and install the session key. `LATTICE_OK`, `LATTICE_HYBRID`, `LATTICE_PK` 800, `LATTICE_CT` 768, `LATTICE_SS` 32.
+- `CUBALC_SMX_LATTICE=1` runs that handshake on `SMX SERVE`/`DIAL` and on `smx-bus` prove, prove-tcp, listen, connect, serve, and dial. `prove-lattice` and `prove-tcp-lattice` force it. The handshake read uses `CUBALC_P2P_TIMEOUT` (default 5000 ms) and does not wait forever.
+- A real `CUBALC_SMX_KEY` is mixed with HMAC-SHA256. The lab demo key is not mixed.
+- `cubalc smx-lattice` checks the OpenSSL ML-KEM-512 encaps vector 0, a live round trip, and implicit rejection.
+- Doctor and `cubalc env` no longer print a prefix of `CUBALC_SMX_KEY`. A set secret shows `(set)`.
+- Seal fails closed when the nonce cannot be read from the system RNG.
+- Proof `programs/proof/lattice_smx.cubalc`. Doc `docs/LATTICE_SMX.md`.
+
 ## 1.16.27-schedule
 
 ### Language

@@ -243,6 +243,7 @@ int cubalc_lang_ops_core_try_agent(VM *vm, Lex *L) {
     snprintf(line, sizeof line,
       "{\"schema\":\"cubalc.doctor.v1\",\"ok\":%s,\"version\":\"%s\","
       "\"hold_flash\":%d,\"modular_lang\":%s,\"smx_key_configured\":%s,"
+      "\"lattice\":\"ML-KEM-512\","
       "\"libs_dir_ok\":%s,\"libs_n\":%d,"
       "\"lib_agent_boot\":%s,\"lib_plate_session\":%s,\"lib_plate_uniform\":%s,"
       "\"lib_hold_seed\":%s,\"lib_var_guard\":%s,\"lib_time_guard\":%s,"

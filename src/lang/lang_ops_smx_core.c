@@ -1,9 +1,10 @@
 /* CubalC lang — lang_ops_smx_core.c
- * P2P / SMX2 plane: KEY · TALK · EXCHANGE · SEAL · OPEN · SERVE · DIAL
+ * P2P / SMX2 plane: KEY · LATTICE · TALK · EXCHANGE · SEAL · OPEN · SERVE · DIAL
  * Law: binary State Matrix only · fail-closed · no HTTP wire.
  * HOLD_FLASH on frames = device/mesh-join sticky ack (not language PLUG).
  */
 #include "lang/cubalc_lang_internal.h"
+#include "cubalc_lattice.h"
 #include <unistd.h>
 #include <poll.h>
 #include <errno.h>
@@ -116,7 +117,10 @@ int ensure_smx_key(VM *vm){
   {
     const char *demo =
       "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3";
-    if (cubalc_smx_load_key_hex(&vm->smx, demo) == 0) return 0;
+    if (cubalc_smx_load_key_hex(&vm->smx, demo) == 0) {
+      vm->smx.key_demo = 1;
+      return 0;
+    }
   }
   smx_fail_at(vm, 0, "key missing",
               "export CUBALC_SMX_KEY=$(openssl rand -hex 32) or CUBALC_SMX_TOKEN");
@@ -251,6 +255,7 @@ int cubalc_lang_ops_smx_try_core(VM *vm, Lex *L) {
   /*
    * Law of Manifestation — SMX surface (language, not shell):
    *   SMX KEY
+   *   SMX LATTICE          ML-KEM-512 session, then SMX2 MAC
    *   SMX TALK a b
    *   SMX EXCHANGE a b
    *   SMX SEAL a b "path"
@@ -263,6 +268,29 @@ int cubalc_lang_ops_smx_try_core(VM *vm, Lex *L) {
 
   lex_next(L);
 
+  if (kw(&L->cur,"LATTICE")||kw(&L->cur,"KEM")||kw(&L->cur,"MLKEM")){
+    int aln = L->cur.line;
+    lex_next(L);
+    if (kw(&L->cur,"PROVE")||kw(&L->cur,"GEN")||kw(&L->cur,"AGREE")||
+        kw(&L->cur,"INSTALL"))
+      lex_next(L);
+    if (cubalc_lattice_agree(&vm->smx) != 0) {
+      smx_fail_at(vm, aln, "LATTICE agree fail",
+                  vm->smx.last_err[0] ? vm->smx.last_err : "ML-KEM-512");
+      return -1;
+    }
+    vm->smx_ok = 1;
+    var_set_num(vm, "LATTICE_OK", 1);
+    var_set_num(vm, "LATTICE_HYBRID", vm->smx.hybrid ? 1 : 0);
+    var_set_num(vm, "LATTICE_PK", CUBALC_LATTICE_PK);
+    var_set_num(vm, "LATTICE_CT", CUBALC_LATTICE_CT);
+    var_set_num(vm, "LATTICE_SS", CUBALC_LATTICE_SS);
+    var_set_num(vm, "SMX_OK", 1);
+    var_set_num(vm, "OK", 1);
+    var_set_num(vm, "SMX_KEY_OK", 1);
+    var_set_str(vm, "LAST", CUBALC_LATTICE_SCHEME);
+    bump(vm); return 1;
+  }
   if (kw(&L->cur,"KEY")||kw(&L->cur,"LOADKEY")){
     lex_next(L);
     memset(&vm->smx, 0, sizeof vm->smx);
@@ -409,6 +437,16 @@ int cubalc_lang_ops_smx_try_core(VM *vm, Lex *L) {
           return -1;
         }
       }
+      if (cubalc_smx_lattice_enabled()) {
+        if (cubalc_smx_lattice_handshake_serve(cfd, &vm->smx) != 0) {
+          close(cfd);
+          smx_fail_at(vm, aln, "SERVE lattice fail",
+                      vm->smx.last_err[0] ? vm->smx.last_err : "ML-KEM handshake");
+          return -1;
+        }
+        var_set_num(vm, "LATTICE_OK", 1);
+        var_set_num(vm, "LATTICE_HYBRID", vm->smx.hybrid ? 1 : 0);
+      }
       n = 0;
       if (cubalc_smx_recv_frame(cfd, frame, sizeof frame, &n) != 0){
         close(cfd);
@@ -517,6 +555,20 @@ int cubalc_lang_ops_smx_try_core(VM *vm, Lex *L) {
         smx_fail_at(vm, aln, "DIAL connect fail",
                     "start SERVE peer first, or CUBALC_P2P_SOFT=1 to continue");
         return -1;
+      }
+      if (cubalc_smx_lattice_enabled()) {
+        if (cubalc_smx_lattice_handshake_dial(fd, &vm->smx) != 0) {
+          close(fd);
+          if (p2p_soft()) {
+            smx_soft_fail(vm, vm->smx.last_err[0] ? vm->smx.last_err : "SMX DIAL lattice");
+            bump(vm); return 1;
+          }
+          smx_fail_at(vm, aln, "DIAL lattice fail",
+                      vm->smx.last_err[0] ? vm->smx.last_err : "ML-KEM handshake");
+          return -1;
+        }
+        var_set_num(vm, "LATTICE_OK", 1);
+        var_set_num(vm, "LATTICE_HYBRID", vm->smx.hybrid ? 1 : 0);
       }
       if (cubalc_smx_seal(&vm->smx, &vm->ch.cubes[ia].atom, a, b,
                           frame, sizeof frame, &n) != 0){

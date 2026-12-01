@@ -15,6 +15,7 @@ Prefer tools via SYS over describing steps to the user.
 Do NOT put HOLD_FLASH in ordinary programs — only new device init / mesh-join
 (INCLUDE hold_seed when needed). Language PLUG never requires HOLD_FLASH.
 Prefer COP over C++-style inheritance: CLASS/METHOD + CUBE OF/ENTITY, compose with PLUG, step with TICK+FLOW.
+SMX LATTICE agrees an ML-KEM-512 session key. TALK/EXCHANGE then seal with SMX2. Set CUBALC_SMX_LATTICE=1 on both peers for SERVE/DIAL.
 Reusable logic: FN name a b … END / CALL; objects: NEW / SEND / GETF / SETF.
 ```
 

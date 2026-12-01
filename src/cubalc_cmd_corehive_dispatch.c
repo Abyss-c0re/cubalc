@@ -7,6 +7,7 @@
 #include "cubalc_cmd_genesis.h"
 #include "cubalc_cmd_sync.h"
 #include "cubalc_cmd_smx_selftest.h"
+#include "cubalc_cmd_smx_lattice.h"
 #include "cubalc_cmd_smx_exchange.h"
 #include "cubalc_cmd_smx_bus.h"
 #include "cubalc_cmd_law.h"
@@ -45,6 +46,9 @@ int cubalc_cmd_try_corehive_dispatch(const char *cmd, int argc, char **argv) {
 
   if (strcmp(cmd, "smx-selftest") == 0 || strcmp(cmd, "smx") == 0)
     return cubalc_cmd_smx_selftest();
+
+  if (strcmp(cmd, "smx-lattice") == 0 || strcmp(cmd, "lattice") == 0)
+    return cubalc_cmd_smx_lattice();
 
   if (strcmp(cmd, "smx-exchange") == 0)
     return cubalc_cmd_smx_exchange(argc, argv);

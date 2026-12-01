@@ -3,6 +3,7 @@
 #include "cubalc_cmd_smx_selftest.h"
 #include "cubalc.h"
 #include "cubalc_smx.h"
+#include "cubalc_lattice.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -38,7 +39,16 @@ int cubalc_cmd_smx_selftest(void) {
     puts("{\"ok\":false,\"error\":\"replay_not_rejected\"}");
     return 4;
   }
+  {
+    char lerr[96];
+    if (cubalc_lattice_selftest(lerr, sizeof lerr) != 0) {
+      printf("{\"ok\":false,\"error\":\"lattice\",\"msg\":\"%s\"}\n",
+             lerr[0] ? lerr : "fail");
+      return 5;
+    }
+  }
   printf("{\"ok\":true,\"cmd\":\"smx-selftest\",\"proto\":2,\"talk\":\"binary\","
-         "\"anti_replay\":true,\"hold_flash\":1,\"frame_bytes\":%zu}\n", n);
+         "\"anti_replay\":true,\"hold_flash\":1,\"frame_bytes\":%zu,"
+         "\"lattice\":\"%s\",\"lattice_ok\":true}\n", n, CUBALC_LATTICE_SCHEME);
   return 0;
 }

@@ -11,6 +11,7 @@
 #if defined(CUBALC_OS_WINDOWS)
 #  include <winsock2.h>
 #  include <ws2tcpip.h>
+#  include <wincrypt.h>
 #  pragma comment(lib, "ws2_32.lib")
    static int cubalc_sock_init(void) {
      static int once;
@@ -242,19 +243,57 @@ int cubalc_smx_load_key_token(cubalc_smx_ctx *ctx, const char *peer_token) {
   return 0;
 }
 
-static void fill_nonce(uint8_t n[CUBALC_SMX_NONCE_LEN]) {
+static int fill_nonce(uint8_t n[CUBALC_SMX_NONCE_LEN]) {
+#if defined(CUBALC_OS_WINDOWS)
+  HCRYPTPROV prov = 0;
+  BOOL ok;
+  if (!CryptAcquireContext(&prov, NULL, NULL, PROV_RSA_FULL, CRYPT_VERIFYCONTEXT))
+    return -1;
+  ok = CryptGenRandom(prov, CUBALC_SMX_NONCE_LEN, n);
+  CryptReleaseContext(prov, 0);
+  return ok ? 0 : -1;
+#else
   int fd = open("/dev/urandom", O_RDONLY);
-  if (fd >= 0) {
-    if (read(fd, n, CUBALC_SMX_NONCE_LEN) == CUBALC_SMX_NONCE_LEN) {
-      close(fd); return;
+  size_t got = 0;
+  if (fd < 0) return -1;
+  while (got < CUBALC_SMX_NONCE_LEN) {
+    ssize_t r = read(fd, n + got, CUBALC_SMX_NONCE_LEN - got);
+    if (r < 0) {
+      if (errno == EINTR) continue;
+      close(fd);
+      return -1;
     }
-    close(fd);
+    if (r == 0) { close(fd); return -1; }
+    got += (size_t)r;
   }
-  /* weak fallback — still unique-ish with time+pid */
-  {
-    uint64_t t = (uint64_t)time(NULL) ^ ((uint64_t)getpid() << 16);
-    memcpy(n, &t, CUBALC_SMX_NONCE_LEN <= 8 ? CUBALC_SMX_NONCE_LEN : 8);
+  close(fd);
+  return 0;
+#endif
+}
+
+int cubalc_smx_install_kem_ss(cubalc_smx_ctx *ctx, const uint8_t ss[32]) {
+  uint8_t out[CUBALC_SMX_KEY_LEN];
+  uint8_t msg[4 + CUBALC_SMX_KEY_LEN];
+  if (!ctx || !ss) return -1;
+  if (ctx->key_ok && !ctx->key_demo) {
+    memcpy(msg, "SMXL", 4);
+    memcpy(msg + 4, ss, CUBALC_SMX_KEY_LEN);
+    hmac_sha256(ctx->key, CUBALC_SMX_KEY_LEN, msg, sizeof msg, out);
+    memcpy(ctx->key, out, CUBALC_SMX_KEY_LEN);
+    ctx->hybrid = 1;
+  } else {
+    memcpy(ctx->key, ss, CUBALC_SMX_KEY_LEN);
+    ctx->hybrid = 0;
   }
+  ctx->key_ok = 1;
+  ctx->key_demo = 0;
+  ctx->lattice_ok = 1;
+  ctx->last_rx_seq = 0;
+  ctx->last_tx_seq = 0;
+  ctx->last_err[0] = 0;
+  memset(msg, 0, sizeof msg);
+  memset(out, 0, sizeof out);
+  return 0;
 }
 
 int cubalc_smx_seal(cubalc_smx_ctx *ctx, const cubalc_atom *atom,
@@ -281,7 +320,10 @@ int cubalc_smx_seal(cubalc_smx_ctx *ctx, const cubalc_atom *atom,
   ctx->last_tx_seq++;
   if (ctx->last_tx_seq == 0) ctx->last_tx_seq = 1;
   h->seq = ctx->last_tx_seq;
-  fill_nonce(h->nonce);
+  if (fill_nonce(h->nonce) != 0) {
+    snprintf(ctx->last_err, sizeof ctx->last_err, "nonce_rng");
+    return -2;
+  }
   if (from) strncpy(h->from_id, from, CUBALC_ID_LEN - 1);
   if (to) strncpy(h->to_id, to, CUBALC_ID_LEN - 1);
   h->n_bits = atom->matrix.n;

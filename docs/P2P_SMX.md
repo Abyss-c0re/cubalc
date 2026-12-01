@@ -11,6 +11,7 @@ Prose is not talk. HTTP is not the wire.
 
 ```cubalc
 SMX KEY
+SMX LATTICE                            // ML-KEM-512 session, in-process
 SMX SERVE self remote "0.0.0.0:7733"   // listen one exchange
 SMX DIAL  self remote "192.168.1.10:7733" // call peer
 SMX EXCHANGE a b                       // in-process mesh
@@ -22,6 +23,7 @@ Env (no hard-coded devices in programs):
 | env | meaning |
 |-----|---------|
 | `CUBALC_SMX_KEY` | 64-hex shared secret (both peers) |
+| `CUBALC_SMX_LATTICE` | `1` → ML-KEM-512 handshake before the SMX2 frames |
 | `CUBALC_P2P_BIND` | serve bind `host:port` |
 | `CUBALC_P2P_PEER` | dial target `host:port` |
 | `CUBALC_P2P_SERVE` | set non-empty → `nanobot_peer.cubalc` serves |
@@ -65,6 +67,7 @@ One-shot local proof:
 ```
 TCP stream:  [u32le N][SMX2 frame N bytes]
 SMX2 frame:  CBLC hdr + matrix bits + HMAC-SHA256
+Lattice:     optional proto 3 handshake first (docs/LATTICE_SMX.md)
 ```
 
 Same wire as `cubalc smx-bus serve|dial`. CubalC programs own the peer logic.

@@ -4,10 +4,10 @@
 
 | | |
 |---|---|
-| **Version** | `1.15.316-usability (see CUBALC_LANG_VERSION)` |
+| **Version** | `1.16.28-lattice` (`CUBALC_LANG_VERSION`) |
 | **Paradigm** | COP/flow (place · plug · pulse · flow · compile) |
 | **Runtime** | Pure **C11** · multiplatform (Linux / macOS / Windows-MinGW) |
-| **Talk** | SMX2 / CBLC binary frames — **HTTP never required** |
+| **Talk** | SMX2 / CBLC binary frames · ML-KEM-512 session key — **HTTP never required** |
 | **Token** | `C3` (status id, not prose) |
 | **Binary** | `out/cubalc` after `make all` |
 
@@ -23,7 +23,7 @@ CubalC is a **machine language for agents and hosts**:
 1. **State Matrix is source of truth** — bits, not essays.
 2. **Units** (called *cubes* in the grammar) hold matrix + role + energy.
 3. **Plugs** wire IN/OUT ports; **flow** moves energy; **compile** only after flow.
-4. **SMX2** seals matrices with HMAC for local or P2P exchange.
+4. **SMX2** seals matrices with HMAC. **ML-KEM-512** can agree that key (`docs/LATTICE_SMX.md`).
 5. **SYS** reaches the host (files, env, optional HTTP) without making HTTP the core.
 
 ---
@@ -116,7 +116,8 @@ Peers exchange **State Matrix frames**, not HTTP JSON.
 
 **Wire:** `TCP stream = [u32le N][SMX2 frame N bytes]`  
 **Frame:** CBLC header + matrix bits + HMAC-SHA256  
-**Shared secret:** `CUBALC_SMX_KEY` (64 hex) on every peer
+**Session key:** `CUBALC_SMX_LATTICE=1` agrees ML-KEM-512 first (`docs/LATTICE_SMX.md`)  
+**Shared secret:** `CUBALC_SMX_KEY` (64 hex) still works, and is mixed in when lattice is on
 
 ### Language
 
